@@ -5840,6 +5840,27 @@ static ssize_t out_write(struct audio_stream_out *stream, const void *buffer,
         }
     }
 
+    /*
+     * The SCO link went away while this stream was still routed to the BT
+     * SCO backend (e.g. the call-end tone). Writing on would keep feeding PCM
+     * into the BT SoC's SCO input with no link behind it, which leaves the
+     * SLIMbus port it shares with split A2DP unusable afterwards. Go to
+     * standby here, under the stream lock as out_standby_l() requires;
+     * start_output_stream() then refuses SCO until it is back.
+     */
+    if (!out->standby && !adev->bt_sco_on &&
+        !(out->flags & AUDIO_OUTPUT_FLAG_COMPRESS_OFFLOAD)) {
+        pthread_mutex_lock(&adev->lock);
+        usecase = get_usecase_from_list(adev, out->usecase);
+        if (usecase && is_btsco_device(usecase->out_snd_device, SND_DEVICE_NONE)) {
+            ALOGD("%s: SCO is off, put %s in standby", __func__,
+                  use_case_table[out->usecase]);
+            out_standby_l(&out->stream.common);
+        }
+        pthread_mutex_unlock(&adev->lock);
+        usecase = NULL;
+    }
+
     if (audio_extn_passthru_should_drop_data(out)) {
         ALOGV(" %s : Drop data as compress passthrough session is going on", __func__);
         ret = -EIO;
