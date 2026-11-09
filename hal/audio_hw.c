@@ -3887,16 +3887,26 @@ int start_output_stream(struct stream_out *out)
         }
     }
     if (is_sco_out_device_type(&out->device_list)) {
+        /*
+         * AudioFlinger retries every buffer period while the stream stays
+         * routed to SCO, so report a missing SCO link once, not every few ms.
+         */
+        static bool sco_not_ready_logged;
+
         if (!adev->bt_sco_on) {
             if (is_speaker_active) {
                 //combo usecase just by pass a2dp
                 ALOGW("%s: SCO is not connected, route it to speaker", __func__);
                 reassign_device_list(&out->device_list, AUDIO_DEVICE_OUT_SPEAKER, "");
             } else {
-                ALOGE("%s: SCO profile is not ready, return error", __func__);
+                if (!sco_not_ready_logged)
+                    ALOGE("%s: SCO profile is not ready, return error", __func__);
+                sco_not_ready_logged = true;
                 ret = -EAGAIN;
                 goto error_config;
             }
+        } else {
+            sco_not_ready_logged = false;
         }
     }
 
