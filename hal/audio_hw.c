@@ -6179,6 +6179,23 @@ static ssize_t out_write(struct audio_stream_out *stream, const void *buffer,
                 ns = pcm_bytes_to_frames(out->pcm, bytes)*1000000000LL/
                                                      out->config.rate;
 
+            /*
+             * check_a2dp_restore_l() mutes a PCM stream with the "Playback N
+             * Volume" control while it parks the stream on the speaker during
+             * an A2DP suspend or codec reconfiguration. Kernels without that
+             * control leave the stream audible on the speaker, so write
+             * silence instead while the stream is marked muted.
+             */
+            void *silence = NULL;
+            pthread_mutex_lock(&out->latch_lock);
+            if (out->a2dp_muted &&
+                    out->usecase != USECASE_AUDIO_PLAYBACK_WITH_HAPTICS) {
+                silence = calloc(1, bytes);
+                if (silence != NULL)
+                    buffer = silence;
+            }
+            pthread_mutex_unlock(&out->latch_lock);
+
             request_out_focus(out, ns);
             bool use_mmap = is_mmap_usecase(out->usecase) || out->realtime;
 
@@ -6225,6 +6242,7 @@ static ssize_t out_write(struct audio_stream_out *stream, const void *buffer,
             }
 
             release_out_focus(out);
+            free(silence);
 
             if (ret < 0)
                 ret = -errno;
