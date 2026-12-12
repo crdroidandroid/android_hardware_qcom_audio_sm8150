@@ -358,6 +358,7 @@ const char * const use_case_table[AUDIO_USECASE_MAX] = {
     [USECASE_AUDIO_PLAYBACK_MMAP] = "mmap-playback",
     [USECASE_AUDIO_PLAYBACK_HIFI] = "hifi-playback",
     [USECASE_AUDIO_PLAYBACK_TTS] = "audio-tts-playback",
+    [USECASE_AUDIO_PLAYBACK_SPATIALIZER] = "spatializer-playback",
 
     [USECASE_AUDIO_RECORD] = "audio-record",
     [USECASE_AUDIO_RECORD_COMPRESS] = "audio-record-compress",
@@ -4096,7 +4097,8 @@ int start_output_stream(struct stream_out *out)
         if (out->usecase == USECASE_AUDIO_PLAYBACK_VOIP)
             out_set_voip_volume(&out->stream, out->volume_l, out->volume_r);
         else if ((out->usecase == USECASE_AUDIO_PLAYBACK_LOW_LATENCY || out->usecase == USECASE_AUDIO_PLAYBACK_DEEP_BUFFER ||
-                  out->usecase == USECASE_AUDIO_PLAYBACK_ULL) && (out->apply_volume)) {
+                  out->usecase == USECASE_AUDIO_PLAYBACK_ULL ||
+                  out->usecase == USECASE_AUDIO_PLAYBACK_SPATIALIZER) && (out->apply_volume)) {
                  out_set_pcm_volume(&out->stream, out->volume_l, out->volume_r);
                  out->apply_volume = false;
         } else if (audio_extn_auto_hal_is_bus_device_usecase(out->usecase)) {
@@ -5680,7 +5682,8 @@ static int out_set_volume(struct audio_stream_out *stream, float left,
         return ret;
     } else if (out->usecase == USECASE_AUDIO_PLAYBACK_LOW_LATENCY ||
                out->usecase == USECASE_AUDIO_PLAYBACK_DEEP_BUFFER ||
-               out->usecase == USECASE_AUDIO_PLAYBACK_ULL) {
+               out->usecase == USECASE_AUDIO_PLAYBACK_ULL ||
+               out->usecase == USECASE_AUDIO_PLAYBACK_SPATIALIZER) {
         pthread_mutex_lock(&out->latch_lock);
         /* Volume control for pcm playback */
         if (!out->standby && !out->a2dp_muted)
@@ -8493,6 +8496,21 @@ int adev_open_output_stream(struct audio_hw_device *dev,
             out->config = pcm_config_low_latency;
         } else if (out->flags & AUDIO_OUTPUT_FLAG_DEEP_BUFFER) {
             out->usecase = USECASE_AUDIO_PLAYBACK_DEEP_BUFFER;
+            out->config = pcm_config_deep_buffer;
+            out->config.period_size = get_output_period_size(config->sample_rate, out->format,
+                                                 channels, DEEP_BUFFER_OUTPUT_PERIOD_DURATION);
+            if (out->config.period_size <= 0) {
+                ALOGE("Invalid configuration period size is not valid");
+                ret = -EINVAL;
+                goto error_open;
+            }
+        } else if (out->flags & AUDIO_OUTPUT_FLAG_SPATIALIZER) {
+            /*
+             * Mixed output of the framework spatializer: deep buffer config
+             * on its own front end, so it can play next to deep_buffer
+             * (non-spatialized media) without sharing MultiMedia1.
+             */
+            out->usecase = USECASE_AUDIO_PLAYBACK_SPATIALIZER;
             out->config = pcm_config_deep_buffer;
             out->config.period_size = get_output_period_size(config->sample_rate, out->format,
                                                  channels, DEEP_BUFFER_OUTPUT_PERIOD_DURATION);
