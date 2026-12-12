@@ -7833,6 +7833,19 @@ int adev_open_output_stream(struct audio_hw_device *dev,
     __s32 *generic_dec;
 #endif
 
+    /*
+     * HIDL before 7.1 has no spatializer flag: libaudiohal sends the
+     * spatializer output as FAST|DEEP_BUFFER. No mixPort asks for that
+     * pair, so map it back instead of opening a second primary output.
+     */
+    if ((flags & (AUDIO_OUTPUT_FLAG_FAST | AUDIO_OUTPUT_FLAG_DEEP_BUFFER)) ==
+            (AUDIO_OUTPUT_FLAG_FAST | AUDIO_OUTPUT_FLAG_DEEP_BUFFER) &&
+            !(flags & AUDIO_OUTPUT_FLAG_PRIMARY)) {
+        flags = (audio_output_flags_t)((flags &
+                ~(AUDIO_OUTPUT_FLAG_FAST | AUDIO_OUTPUT_FLAG_DEEP_BUFFER)) |
+                AUDIO_OUTPUT_FLAG_SPATIALIZER);
+    }
+
     if (is_usb_dev && (!audio_extn_usb_connected(NULL))) {
         is_usb_dev = false;
         devices = AUDIO_DEVICE_OUT_SPEAKER;
