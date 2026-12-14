@@ -56,6 +56,12 @@
 #include <log_utils.h>
 #endif
 
+#ifdef __LP64__
+#define THERMAL_CLIENT_LIBRARY_PATH "/vendor/lib64/libthermalclient.so"
+#else
+#define THERMAL_CLIENT_LIBRARY_PATH "/vendor/lib/libthermalclient.so"
+#endif
+
 #ifdef SPKR_PROT_ENABLED
 
 /*Range of spkr temparatures -30C to 80C*/
@@ -2302,7 +2308,7 @@ void spkr_prot_init(void *adev, spkr_prot_init_config_t spkr_prot_init_config_va
     pthread_mutex_init(&handle.mutex_spkr_prot, NULL);
     pthread_mutex_init(&handle.spkr_calib_cancelack_mutex, NULL);
     pthread_mutex_init(&handle.spkr_prot_thermalsync_mutex, NULL);
-    handle.thermal_handle = dlopen("/vendor/lib/libthermalclient.so",
+    handle.thermal_handle = dlopen(THERMAL_CLIENT_LIBRARY_PATH,
             RTLD_NOW);
     if (!handle.thermal_handle) {
         ALOGE("%s: DLOPEN for thermal client failed", __func__);
