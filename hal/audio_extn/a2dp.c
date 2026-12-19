@@ -2176,6 +2176,10 @@ bool configure_aac_enc_format_v2(audio_aac_encoder_config_v2 *aac_bt_cfg)
     aac_dsp_cfg.aac_enc_cfg.channel_cfg = aac_bt_cfg->audio_aac_enc_cfg.channels;
     aac_dsp_cfg.frame_ctl.ctl_type = aac_bt_cfg->frame_ctl.ctl_type;
     aac_dsp_cfg.frame_ctl.ctl_value = aac_bt_cfg->frame_ctl.ctl_value;
+    ALOGI("%s: AAC to DSP: rate %u bitrate %u mode %u frame_ctl type %u value %u",
+          __func__, aac_dsp_cfg.aac_enc_cfg.sample_rate, aac_dsp_cfg.aac_enc_cfg.bit_rate,
+          aac_dsp_cfg.aac_enc_cfg.enc_mode, aac_dsp_cfg.frame_ctl.ctl_type,
+          aac_dsp_cfg.frame_ctl.ctl_value);
 
     ret = mixer_ctl_set_array(ctl_enc_data, (void *)&aac_dsp_cfg,
                               sizeof(struct aac_enc_cfg_v2_t));
