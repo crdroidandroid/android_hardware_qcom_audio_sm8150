@@ -717,6 +717,7 @@ struct audio_device {
     int perf_lock_opts_size;
     bool native_playback_enabled;
     bool asrc_mode_enabled;
+    bool hph_hifi_mode;
     qahwi_device_t qahwi_dev;
     bool vr_audio_mode_enabled;
     uint32_t dsp_bit_width_enforce_mode;

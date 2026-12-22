@@ -1001,6 +1001,8 @@ static void check_and_set_asrc_mode(struct audio_device *adev,
                             else if ((new_backend_idx == HEADPHONE_44_1_BACKEND) &&
                                      (curr_out->bit_width >= 24))
                                 audio_route_apply_and_update_path(adev->audio_route,
+                                                             adev->hph_hifi_mode ?
+                                                             "hph-hifi-mode" :
                                                              "hph-highquality-mode");
                             enable_asrc_mode(adev);
                             enable_snd_device(adev, uc->out_snd_device);
@@ -1567,7 +1569,8 @@ int disable_snd_device(struct audio_device *adev,
                  adev->asrc_mode_enabled) {
             ALOGD("%s: %d: disabling asrc mode in hardware", __func__, __LINE__);
             disable_asrc_mode(adev);
-            audio_route_apply_and_update_path(adev->audio_route, "hph-lowpower-mode");
+            audio_route_apply_and_update_path(adev->audio_route, adev->hph_hifi_mode ?
+                                              "hph-hifi-mode" : "hph-lowpower-mode");
         } else if (((snd_device == SND_DEVICE_IN_HANDSET_6MIC) ||
             (snd_device == SND_DEVICE_IN_HANDSET_QMIC)) &&
             (audio_extn_ffv_get_stream() == adev_get_active_input(adev))) {
@@ -8973,6 +8976,11 @@ static int adev_set_parameters(struct audio_hw_device *dev, const char *kvpairs)
         else
             adev->bt_wb_speech_enabled = false;
     }
+
+    /* The codec takes the mode when the headphone path next powers up */
+    ret = str_parms_get_str(parms, "hph_hifi_mode", value, sizeof(value));
+    if (ret >= 0)
+        adev->hph_hifi_mode = !strcmp(value, AUDIO_PARAMETER_VALUE_ON);
 
     ret = str_parms_get_str(parms, "bt_swb", value, sizeof(value));
     if (ret >= 0) {

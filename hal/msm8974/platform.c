@@ -10196,10 +10196,14 @@ static bool platform_check_codec_backend_cfg(struct audio_device* adev,
     }
 
     if (snd_device == SND_DEVICE_OUT_HEADPHONES || snd_device ==
-        SND_DEVICE_OUT_HEADPHONES_44_1 || snd_device == SND_DEVICE_OUT_HEADPHONES_HIFI_FILTER) {
+        SND_DEVICE_OUT_HEADPHONES_44_1 || snd_device == SND_DEVICE_OUT_HEADPHONES_HIFI_FILTER ||
+        snd_device == SND_DEVICE_OUT_HEADPHONES_AND_HAPTICS || snd_device == SND_DEVICE_OUT_LINE) {
         if (my_data->is_cls_ab_only_supported) {
            ALOGI("%s: apply CLS AB HPH power mode\n", __func__);
            audio_route_apply_and_update_path(adev->audio_route, "hph-class-ab-mode");
+        } else if (adev->hph_hifi_mode) {
+            ALOGI("%s: apply HPH HiFi mode\n", __func__);
+            audio_route_apply_and_update_path(adev->audio_route, "hph-hifi-mode");
         } else {
             if (sample_rate > 48000 ||
                 (bit_width >= 24 && (sample_rate == 48000  || sample_rate == 44100))) {
