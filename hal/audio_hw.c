@@ -5877,6 +5877,17 @@ static ssize_t out_write(struct audio_stream_out *stream, const void *buffer,
         usecase = NULL;
     }
 
+    /* The DSP takes the app type when the stream starts, so restart it to switch game mode */
+    if (!out->standby &&
+        out->dolby_game_mode != audio_extn_utils_use_dolby_game_mode(adev, out)) {
+        ALOGD("%s: Dolby game mode changed, restart %s", __func__,
+              use_case_table[out->usecase]);
+        out->dolby_game_mode = !out->dolby_game_mode;
+        pthread_mutex_lock(&adev->lock);
+        out_standby_l(&out->stream.common);
+        pthread_mutex_unlock(&adev->lock);
+    }
+
     if (audio_extn_passthru_should_drop_data(out)) {
         ALOGV(" %s : Drop data as compress passthrough session is going on", __func__);
         ret = -EIO;
@@ -8987,6 +8998,17 @@ static int adev_set_parameters(struct audio_hw_device *dev, const char *kvpairs)
         val = atoi(value);
         adev->swb_speech_mode = val;
     }
+
+    /* A playing low latency stream picks these two up in out_write() */
+    ret = str_parms_get_str(parms, "dolby_game_mode", value, sizeof(value));
+    if (ret >= 0)
+        adev->dolby_game_mode = !strcmp(value, AUDIO_PARAMETER_VALUE_ON) ? DOLBY_GAME_MODE_ON :
+                                !strcmp(value, "auto") ? DOLBY_GAME_MODE_AUTO :
+                                                         DOLBY_GAME_MODE_OFF;
+
+    ret = str_parms_get_str(parms, "game_running", value, sizeof(value));
+    if (ret >= 0)
+        adev->game_running = !strcmp(value, AUDIO_PARAMETER_VALUE_ON);
 
     ret = str_parms_get_str(parms, AUDIO_PARAMETER_DEVICE_CONNECT, value, sizeof(value));
     if (ret >= 0) {

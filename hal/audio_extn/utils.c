@@ -897,6 +897,20 @@ static void audio_extn_btsco_get_sample_rate(int snd_device, int *sample_rate)
     }
 }
 
+/*
+ * Low latency playback has its own app type, which bypasses the Dolby DAP in the
+ * speaker calibration. In game mode it uses the media app type instead: about
+ * 15 ms more latency, but games get the same speaker tuning as music.
+ */
+bool audio_extn_utils_use_dolby_game_mode(struct audio_device *adev,
+                                          struct stream_out *out)
+{
+    return (adev->dolby_game_mode == DOLBY_GAME_MODE_ON ||
+            (adev->dolby_game_mode == DOLBY_GAME_MODE_AUTO && adev->game_running)) &&
+           out->usecase == USECASE_AUDIO_PLAYBACK_LOW_LATENCY &&
+           is_single_device_type_equal(&out->device_list, AUDIO_DEVICE_OUT_SPEAKER);
+}
+
 void audio_extn_utils_update_stream_app_type_cfg_for_usecase(
                                     struct audio_device *adev,
                                     struct audio_usecase *usecase)
@@ -929,6 +943,11 @@ void audio_extn_utils_update_stream_app_type_cfg_for_usecase(
                                                 usecase->stream.out->channel_mask,
                                                 usecase->stream.out->profile,
                                                 &usecase->stream.out->app_type_cfg);
+        usecase->stream.out->dolby_game_mode =
+                audio_extn_utils_use_dolby_game_mode(adev, usecase->stream.out);
+        if (usecase->stream.out->dolby_game_mode)
+            usecase->stream.out->app_type_cfg.app_type =
+                    platform_get_default_app_type_v2(adev->platform, PCM_PLAYBACK);
         ALOGV("%s Selected apptype: %d", __func__, usecase->stream.out->app_type_cfg.app_type);
         break;
     case PCM_CAPTURE:

@@ -467,6 +467,8 @@ struct stream_out {
 
     int car_audio_stream;
 
+    bool dolby_game_mode;  /* routed with the game mode app type */
+
     union {
         char *addr;
         struct {
@@ -666,6 +668,12 @@ struct audio_device {
     unsigned int cur_wfd_channels;
     bool bt_wb_speech_enabled;
     unsigned int swb_speech_mode;
+    enum {
+        DOLBY_GAME_MODE_OFF,
+        DOLBY_GAME_MODE_AUTO,  /* while a game runs */
+        DOLBY_GAME_MODE_ON,
+    } dolby_game_mode;
+    bool game_running;
     bool allow_afe_proxy_usage;
     bool is_charging; // from battery listener
     bool mic_break_enabled;
